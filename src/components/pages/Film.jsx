@@ -1,23 +1,39 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSelector, useDispatch } from "react-redux";
+import { fetchMoviesAction } from "../../store/redux/movieSlice";
+
 import MainLayout from "../templates/MainLayout";
 import Hero from "../organisms/Hero";
 import CarouselSection from "../organisms/CarouselSection";
 import MovieDetailModal from "../organisms/MovieDetailModal";
 import VideoPlayer from "../organisms/VideoPlayer";
-import movies from "../../data/movies";
 
 import leftArrow from "/assets/frame72.png";
 import rightArrow from "/assets/frame71.png";
 
 export default function Film() {
+  const dispatch = useDispatch();
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [activeVideo, setActiveVideo] = useState(null);
 
-  const filmContinue = movies.continue.filter((item) => item.type === "film");
-  const filmTrending = movies.trending.filter((item) => item.type === "film");
-  const filmTopRated = movies.toprated.filter((item) => item.type === "film");
-  const filmNewRelease = movies.newrelease.filter((item) => item.type === "film");
-  const filmOriginals = movies.trending.slice(0, 6);
+  const { items: allMovies, status } = useSelector((state) => state.movies);
+
+  useEffect(() => {
+    if (status === 'idle') {
+      dispatch(fetchMoviesAction());
+    }
+  }, [status, dispatch]);
+
+  const filteredFilms = useMemo(() => {
+    const filmsOnly = allMovies.filter((item) => item.type === "film");
+    return {
+      continue: filmsOnly.filter((m) => m.category === "continue"),
+      trending: filmsOnly.filter((m) => m.category === "trending"),
+      toprated: filmsOnly.filter((m) => m.category === "toprated"),
+      newrelease: filmsOnly.filter((m) => m.category === "newrelease"),
+      originals: filmsOnly.filter((m) => m.category === "trending").slice(0, 6),
+    };
+  }, [allMovies]);
 
   const handleItemClick = (movie) => {
     setSelectedMovie(movie);
@@ -47,7 +63,7 @@ export default function Film() {
         
         <CarouselSection
           title="Melanjutkan Tontonan Film"
-          items={filmContinue}
+          items={filteredFilms.continue}
           isHorizontal={true}
           leftArrowSrc={leftArrow}
           rightArrowSrc={rightArrow}
@@ -56,7 +72,7 @@ export default function Film() {
 
         <CarouselSection
           title="Film Persembahan Chill"
-          items={filmOriginals}
+          items={filteredFilms.originals}
           leftArrowSrc={leftArrow}
           rightArrowSrc={rightArrow}
           onItemClick={handleItemClick}
@@ -64,7 +80,7 @@ export default function Film() {
 
         <CarouselSection
           title="Top Rating Film Hari Ini"
-          items={filmTopRated}
+          items={filteredFilms.toprated}
           isTopTen={true}
           leftArrowSrc={leftArrow}
           rightArrowSrc={rightArrow}
@@ -73,7 +89,7 @@ export default function Film() {
 
         <CarouselSection
           title="Film Trending"
-          items={filmTrending}
+          items={filteredFilms.trending}
           leftArrowSrc={leftArrow}
           rightArrowSrc={rightArrow}
           onItemClick={handleItemClick}
@@ -81,7 +97,7 @@ export default function Film() {
 
         <CarouselSection
           title="Rilis Baru"
-          items={filmNewRelease}
+          items={filteredFilms.newrelease}
           leftArrowSrc={leftArrow}
           rightArrowSrc={rightArrow}
           onItemClick={handleItemClick}

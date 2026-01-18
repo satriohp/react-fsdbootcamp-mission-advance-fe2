@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
-import { getMovies, addMovie, deleteMovie } from "../../services/api";
+import { useState, useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { fetchMoviesAction, addMovieAction, deleteMovieAction } from "../../store/redux/movieSlice";
+
 import MainLayout from "../templates/MainLayout";
 import Hero from "../organisms/Hero";
 import ContinueWatchCarousel from "../organisms/ContinueWatchCarousel";
@@ -12,12 +14,9 @@ import leftArrow from "/assets/frame72.png";
 import rightArrow from "/assets/frame71.png";
 
 export default function Home() {
-  const [movieList, setMovieList] = useState({
-    continue: [],
-    toprated: [],
-    trending: [],
-    newrelease: []
-  });
+  const dispatch = useDispatch();
+  
+  const { items: allMovies, status } = useSelector((state) => state.movies);
 
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
@@ -38,34 +37,24 @@ export default function Home() {
     setTimeout(() => setToast({ show: false, message: "", type: "" }), 3000); 
   };
 
-  const fetchAllMovies = useCallback(async () => {
-    try {
-      const response = await getMovies();
-      const data = response.data; 
-
-      setMovieList({
-        continue: data.filter(m => m.category === "continue"),
-        toprated: data.filter(m => m.category === "toprated"),
-        trending: data.filter(m => m.category === "trending"),
-        newrelease: data.filter(m => m.category === "newrelease"),
-      });
-    } catch (error) {
-      console.error("Gagal Fetch:", error);
-      showToast("Gagal mengambil data dari server", "error");
-    }
-  }, []);
+  const filteredMovieList = useMemo(() => {
+    return {
+      continue: allMovies.filter(m => m.category === "continue"),
+      toprated: allMovies.filter(m => m.category === "toprated"),
+      trending: allMovies.filter(m => m.category === "trending"),
+      newrelease: allMovies.filter(m => m.category === "newrelease"),
+    };
+  }, [allMovies]);
 
   useEffect(() => {
-    fetchAllMovies();
-  }, [fetchAllMovies]);
+    if (status === 'idle') {
+      dispatch(fetchMoviesAction());
+    }
+  }, [status, dispatch]);
 
   const handleDeleteMovie = async (category, id) => {
     try {
-      await deleteMovie(id);
-      setMovieList((prev) => ({
-        ...prev,
-        [category]: prev[category].filter((movie) => String(movie.id) !== String(id)),
-      }));
+      await dispatch(deleteMovieAction(id)).unwrap();
       showToast("Movie berhasil dihapus!");
     } catch (error) {
       console.error("Error Hapus:", error);
@@ -86,18 +75,11 @@ export default function Home() {
       rating: "5.0/5", 
       isPremium: Math.random() > 0.7, 
       genres: ["New Release"],
-      description: `Deskripsi untuk ${newMovie.title}. Film ini baru saja ditambahkan melalui panel admin.`
+      description: `Deskripsi untuk ${newMovie.title}. Film ini ditambahkan melalui Global State Redux.`
     };
 
     try {
-      const response = await addMovie(movieToSave);
-      const savedMovie = response.data; 
-
-      setMovieList((prev) => ({
-        ...prev,
-        [savedMovie.category]: [savedMovie, ...prev[savedMovie.category]],
-      }));
-
+      await dispatch(addMovieAction(movieToSave)).unwrap();
       setNewMovie({ title: "", src: "", category: "trending", type: "film" });
       showToast("Movie berhasil ditambahkan!");
     } catch (error) {
@@ -160,7 +142,7 @@ export default function Home() {
 
       <section className="px-4 sm:px-6 lg:px-8 my-10">
         <div className="bg-[#181A1C] p-6 rounded-xl border border-white/10 shadow-xl">
-          <h2 className="text-xl font-semibold text-white mb-6">Tambah Koleksi Film (Admin)</h2>
+          <h2 className="text-xl font-semibold text-white mb-6">Tambah Koleksi Film</h2>
           <form onSubmit={handleAddMovie} className="flex flex-col md:grid md:grid-cols-5 gap-4 items-end">
             <div>
               <label className="text-xs text-gray-400 block mb-1">Judul Film</label>
@@ -217,7 +199,7 @@ export default function Home() {
       <div className="flex flex-col gap-4 sm:gap-8 pb-10">
         <ContinueWatchCarousel
           title="Melanjutkan Tonton"
-          items={movieList.continue}
+          items={filteredMovieList.continue}
           category="continue"
           onDelete={handleDeleteMovie}
           leftArrowSrc={leftArrow}  
@@ -227,7 +209,7 @@ export default function Home() {
 
         <CarouselSection
           title="Top Rating Hari Ini"
-          items={movieList.toprated}
+          items={filteredMovieList.toprated}
           category="toprated"
           onDelete={handleDeleteMovie}
           leftArrowSrc={leftArrow}  
@@ -237,7 +219,7 @@ export default function Home() {
 
         <CarouselSection
           title="Film Trending"
-          items={movieList.trending}
+          items={filteredMovieList.trending}
           category="trending"
           onDelete={handleDeleteMovie}
           leftArrowSrc={leftArrow}  
@@ -247,7 +229,7 @@ export default function Home() {
 
         <CarouselSection
           title="Rilis Baru"
-          items={movieList.newrelease}
+          items={filteredMovieList.newrelease}
           category="newrelease"
           onDelete={handleDeleteMovie}
           leftArrowSrc={leftArrow}  
